@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professor Agent | v4.2 Stable</title>
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --sidebar-bg: #1a1f2e;
+            --primary-purple: #6c63ff;
+            --chat-bg: #f8f9fa;
+            --border-color: #e2e8f0;
+        }
+        body { font-family: 'Inter', sans-serif; margin: 0; display: flex; height: 100vh; background: var(--chat-bg); overflow: hidden; }
+        
+        #sidebar { width: 240px; background: var(--sidebar-bg); color: white; display: flex; flex-direction: column; padding: 24px 16px; flex-shrink: 0; }
+        .sidebar-title { font-size: 18px; font-weight: 600; margin-bottom: 24px; }
+        .action-btn { width: 100%; background: #2d3548; border: none; color: white; padding: 12px; border-radius: 8px; font-size: 13px; cursor: pointer; margin-bottom: 10px; transition: 0.2s; }
+        .action-btn:hover { background: #3d4563; }
+        .action-btn.primary { background: var(--primary-purple); }
+
+        #main { flex-grow: 1; display: flex; flex-direction: column; position: relative; }
+        #top-bar { height: 56px; background: white; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
+        
+        #chat-window { flex-grow: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+        .row { display: flex; width: 100%; }
+        .row.assistant { justify-content: flex-start; }
+        .row.user { justify-content: flex-end; }
+        .avatar { width: 32px; height: 32px; background: var(--primary-purple); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; margin-right: 12px; flex-shrink: 0; }
+        .bubble { padding: 12px 16px; border-radius: 12px; max-width: 75%; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word; }
+        .assistant .bubble { background: white; border: 1px solid var(--border-color); border-top-left-radius: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .user .bubble { background: var(--primary-purple); color: white; border-top-right-radius: 0; }
+
+        #progressPanel {
+            display: none;
+            background: #f0f9ff;
+            border-left: 3px solid var(--primary-purple);
+            padding: 12px;
+            margin: 16px 24px;
+            font-size: 13px;
+            color: #374151;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+
+        #input-area { background: white; border-top: 1px solid var(--border-color); padding: 20px 24px; display: flex; gap: 12px; }
+        input[type="text"] { flex-grow: 1; border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 16px; outline: none; }
+        #send-btn { background: var(--primary-purple); color: white; border: none; padding: 0 20px; border-radius: 8px; cursor: pointer; font-weight: 500; }
+        #send-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+        #bookPanel { position: fixed; right: -400px; top: 0; width: 380px; height: 100%; background: white; box-shadow: -4px 0 20px rgba(0,0,0,0.1); transition: 0.3s; z-index: 1000; display: flex; flex-direction: column; }
+        #bookPanel.open { right: 0; }
+        .panel-header { padding: 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .book-list { padding: 20px; overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 12px; }
+        .book-card { border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+        .book-title { font-size: 14px; font-weight: 600; }
+        .book-meta { font-size: 12px; color: #64748b; }
+        .book-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .card-btn { flex: 1; padding: 8px; border-radius: 6px; font-size: 11px; cursor: pointer; border: 1px solid var(--border-color); background: white; }
+        .card-btn.primary { background: var(--primary-purple); color: white; border: none; }
+
+        .cursor { animation: blink 1s step-end infinite; color: var(--primary-purple); font-weight: bold; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+    </style>
+</head>
+<body>
+    <div id="sidebar">
+        <div class="sidebar-title">Professor Agent</div>
+        <button class="action-btn primary" onclick="togglePanel()">Find Books</button>
+        <div style="margin-top:auto;">
+            <button class="action-btn" style="background:#e11d48;" onclick="localStorage.clear(); location.reload();">Reset Chat</button>
+        </div>
+    </div>
+
+    <div id="main">
+        <div id="top-bar">
+            <div style="font-weight:600; font-size:14px;">Professor <span style="color:#10b981; font-size:10px; margin-left:8px;">● ONLINE</span></div>
+            <div id="state-tag" style="font-size:11px; color:#64748b;">State: IDLE</div>
+        </div>
+        <div id="chat-window">
+            <div class="row assistant">
+                <div class="avatar">Prof</div>
+                <div class="bubble">Hello! I am your Professor. I am ready to guide you through any subject. Try asking "Find me a book on Networking" or use the search button on the left.</div>
+            </div>
+        </div>
+        
+        <div id="progressPanel"></div>
+
+        <div id="input-area">
+            <input type="text" id="user-input" placeholder="Message your Professor..." onkeypress="if(event.key==='Enter') sendMessage()">
+            <button id="send-btn" onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <div id="bookPanel">
+        <div class="panel-header">
+            <div style="font-weight:bold;">Book Discovery</div>
+            <button onclick="togglePanel()" style="background:none; border:none; cursor:pointer; font-size: 20px;">✕</button>
+        </div>
+        <div style="padding:20px; border-bottom:1px solid var(--border-color); display: flex; gap: 8px;">
+            <input type="text" id="panel-search" style="flex-grow:1; padding:10px; border-radius:6px; border:1px solid var(--border-color);" placeholder="Search subject (e.g. Networking)..." onkeypress="if(event.key==='Enter') searchBooks()">
+            <button onclick="searchBooks()" style="padding: 10px; background: var(--primary-purple); color: white; border: none; border-radius: 6px; cursor: pointer;">Search</button>
+        </div>
+        <div id="book-results" class="book-list"></div>
+    </div>
+
+    <script>
+        // Use a real UUID instead of a timestamp to prevent DB confusion
+        function generateUUID() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+
+        let sessionId = localStorage.getItem("sessionId") || generateUUID();
+        localStorage.setItem("sessionId", sessionId);
+        let isStreaming = false;
+
+        function togglePanel() { document.getElementById("bookPanel").classList.toggle("open"); }
+
+        function addBubble(role, text = "") {
+            const chat = document.getElementById("chat-window");
+            const row = document.createElement("div");
+            row.className = "row " + role;
+            row.innerHTML = role === 'assistant' ? `<div class="avatar">Prof</div><div class="bubble">${text}</div>` : `<div class="bubble">${text}</div>`;
+            chat.appendChild(row);
+            chat.scrollTop = chat.scrollHeight;
+            return row.querySelector(".bubble");
+        }
+
+        async function sendMessage(customMsg = null) {
+            const input = document.getElementById("user-input");
+            const msg = customMsg || input.value.trim();
+            if (!msg || isStreaming) return;
+            
+            addBubble("user", msg);
+            input.value = "";
+            isStreaming = true;
+            document.getElementById("send-btn").disabled = true;
+
+            const bubble = addBubble("assistant");
+            bubble.innerHTML = '<span class="content"></span><span class="cursor">▋</span>';
+            const content = bubble.querySelector(".content");
+            const cursor = bubble.querySelector(".cursor");
+
+            const source = new EventSource(`/api/teach/stream/${sessionId}?message=${encodeURIComponent(msg)}`);
+            let fullText = "";
+            
+            source.onmessage = (e) => {
+                if (e.data === "[DONE]") { source.close(); finalize(); return; }
+                let token = e.data.replace(/\\n/g, '\n').replace(/\u00A0/g, ' ').replace(/\n/g, '<br>');
+                fullText += token;
+                content.innerHTML = fullText;
+                document.getElementById("chat-window").scrollTop = document.getElementById("chat-window").scrollHeight;
+            };
+
+            source.onerror = (err) => {
+                source.close();
+                content.innerHTML = "Professor Error: The connection was interrupted. Please check if Ollama is running.";
+                finalize();
+            };
+            
+            function finalize() { if(cursor) cursor.remove(); isStreaming = false; document.getElementById("send-btn").disabled = false; refreshState(); }
+        }
+
+        function openProgressStream(sid) {
+            const panel = document.getElementById('progressPanel');
+            panel.style.display = 'block';
+            panel.textContent = 'Initializing Mastery...';
+            
+            const es = new EventSource('/api/teach/progress/' + sid);
+            es.onmessage = e => {
+                if (e.data === "INGESTION_COMPLETE") {
+                    es.close();
+                    panel.style.background = "#ecfdf5";
+                    panel.textContent = "✓ Content mastered. Lesson ready.";
+                    setTimeout(() => { panel.style.display = 'none'; }, 5000);
+                    subscribeToAutomatedTeaching(sid);
+                } else {
+                    panel.textContent = e.data;
+                }
+            };
+            es.onerror = () => { es.close(); };
+        }
+
+        function subscribeToAutomatedTeaching(sid) {
+            const bubble = addBubble("assistant");
+            bubble.innerHTML = '<span class="content"></span><span class="cursor">▋</span>';
+            const content = bubble.querySelector(".content");
+            const cursor = bubble.querySelector(".cursor");
+            
+            const autoSse = new EventSource('/api/teach/stream/automated/' + sid);
+            let fullText = "";
+            autoSse.onmessage = e => {
+                let token = e.data.replace(/\\n/g, '\n').replace(/\u00A0/g, ' ').replace(/\n/g, '<br>');
+                fullText += token;
+                content.innerHTML = fullText;
+                document.getElementById("chat-window").scrollTop = document.getElementById("chat-window").scrollHeight;
+            };
+            autoSse.onerror = () => { 
+                autoSse.close(); 
+                if(cursor) cursor.remove();
+                refreshState();
+            };
+        }
+
+        async function searchBooks() {
+            const q = document.getElementById("panel-search").value;
+            if(!q) return;
+            const list = document.getElementById("book-results");
+            list.innerHTML = "<div style='text-align:center; padding:20px; color:gray;'>Searching academic libraries...</div>";
+            
+            try {
+                const res = await fetch(`/api/books/discover?subject=${encodeURIComponent(q)}`);
+                const books = await res.json();
+                list.innerHTML = "";
+                if(books.length === 0) {
+                    list.innerHTML = "<div style='text-align:center; padding:20px; color:gray;'>No textbooks found.</div>";
+                    return;
+                }
+                books.forEach((b, i) => {
+                    const card = document.createElement("div");
+                    card.className = "book-card";
+                    card.innerHTML = `
+                        <div class="book-title">${b.title}</div>
+                        <div class="book-meta">${b.source} | ${b.authors}</div>
+                        <div class="book-actions">
+                            <button class="card-btn primary" onclick="useBook(${i})">Use as Curriculum</button>
+                            <button class="card-btn" onclick="window.open('${b.downloadUrl}', '_blank')">Download PDF</button>
+                        </div>
+                    `;
+                    list.appendChild(card);
+                });
+            } catch(e) {
+                list.innerHTML = "<div style='color:red; padding:20px;'>Search error.</div>";
+            }
+        }
+
+        function useBook(i) {
+            togglePanel();
+            openProgressStream(sessionId);
+            sendMessage(`I want to use book number ${i+1} as my curriculum`);
+        }
+
+        async function refreshState() {
+            try {
+                const res = await fetch(`/api/teach/session/${sessionId}`);
+                if (res.ok) {
+                    const s = await res.json();
+                    document.getElementById("state-tag").innerText = "State: " + s.sessionState;
+                }
+            } catch(e) {}
+        }
+    </script>
+</body>
+</html>

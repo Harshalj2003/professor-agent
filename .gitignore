@@ -1,0 +1,43 @@
+# --- Compiled/Output Folders ---
+/build/
+/out/
+/bin/
+*.class
+
+# --- Gradle ---
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+
+# --- Local Student Assets (Textbooks) ---
+/uploads/*
+!/uploads/.gitkeep
+
+# --- IDE Specifics ---
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+
+# VS Code / Cursor
+.vscode/
+.history/
+*.code-workspace
+
+# --- Docker & Logs ---
+/docker/db_data/
+*.log
+.docker/
+
+# --- Environment & Secrets ---
+.env
+.env.local
+*.key
+*.pem
+
+# --- OS Specific ---
+Thumbs.db
+.DS_Store
+desktop.ini

@@ -1,0 +1,73 @@
+services:
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: professor-db
+    environment:
+      POSTGRES_DB: professor_agent
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-pgvector.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: professor-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    image: professor-agent:latest
+    container_name: professor-app
+    ports:
+      - "8888:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/professor_agent
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres123
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      SPRING_AI_OLLAMA_CHAT_ENABLED: "true"
+      SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL: my-llama-3.1
+      SPRING_AI_OLLAMA_CHAT_OPTIONS_TEMPERATURE: "0.3"
+      SPRING_AI_OLLAMA_CHAT_OPTIONS_NUM_CTX: "4096"
+      SPRING_AI_OLLAMA_EMBEDDING_MODEL: nomic-embed-text
+      SPRING_AI_OLLAMA_EMBEDDING_ENABLED: "true"
+      SPRING_AI_OPENAI_CHAT_ENABLED: "false"
+      SPRING_AI_OPENAI_EMBEDDING_ENABLED: "false"
+      SPRING_AI_OPENAI_IMAGE_ENABLED: "false"
+      SPRING_AI_OPENAI_AUDIO_TRANSCRIPTION_ENABLED: "false"
+      SPRING_AI_OPENAI_AUDIO_SPEECH_ENABLED: "false"
+      SPRING_AI_OPENAI_MODERATION_ENABLED: "false"
+      SPRING_AI_VECTORSTORE_PGVECTOR_INDEX_TYPE: "HNSW"
+      SPRING_AI_VECTORSTORE_PGVECTOR_INITIALIZE_SCHEMA: "true"
+      SPRING_AI_VECTORSTORE_PGVECTOR_DIMENSIONS: "768"
+      FILE_UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:

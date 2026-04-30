@@ -1,0 +1,9 @@
+.gradle
+.idea
+*.iml
+.git
+uploads
+test-uploads
+
+# Do not ignore the JAR file we need for the Docker image
+!build/libs/*.jar

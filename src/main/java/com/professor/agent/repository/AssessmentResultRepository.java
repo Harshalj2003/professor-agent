@@ -1,0 +1,13 @@
+package com.professor.agent.repository;
+
+import com.professor.agent.model.entity.AssessmentResult;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+import java.util.UUID;
+import java.util.List;
+
+@Repository
+public interface AssessmentResultRepository extends JpaRepository<AssessmentResult, UUID> {
+    List<AssessmentResult> findByStudentId(UUID studentId);
+    List<AssessmentResult> findByStudentIdAndAssessmentTypeAndScopeId(UUID studentId, String assessmentType, String scopeId);
+}
